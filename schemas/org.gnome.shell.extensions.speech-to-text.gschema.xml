@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.speech-to-text" path="/org/gnome/shell/extensions/speech-to-text/">
+    <key name="subtitles-enabled" type="b">
+      <default>false</default>
+      <summary>Show floating desktop subtitles</summary>
+    </key>
+    <key name="subtitle-source" type="s">
+      <choices><choice value="transcript"/><choice value="translation"/></choices>
+      <default>'transcript'</default>
+      <summary>Text displayed in desktop subtitles</summary>
+    </key>
+    <key name="subtitle-position" type="(idd)">
+      <default>(0, 0.5, 0.85)</default>
+      <summary>Subtitle monitor and relative horizontal and vertical position</summary>
+    </key>
+    <key name="subtitle-width" type="i">
+      <range min="300" max="1800"/>
+      <default>1000</default>
+      <summary>Desktop subtitle width in logical pixels</summary>
+    </key>
+    <key name="subtitle-font-size" type="i">
+      <range min="16" max="64"/>
+      <default>28</default>
+      <summary>Preferred subtitle font size in logical pixels</summary>
+    </key>
+    <key name="subtitle-speed" type="i">
+      <range min="50" max="200"/>
+      <default>100</default>
+      <summary>Subtitle reading speed as a percentage of the original timing</summary>
+    </key>
+    <key name="model-id" type="s">
+      <default>''</default>
+      <summary>Preferred model from the local server catalog</summary>
+    </key>
+    <key name="server-url" type="s">
+      <default>'ws://127.0.0.1:8123/asr'</default>
+      <summary>Local transcribe.cpp captions WebSocket URL</summary>
+    </key>
+    <key name="translation-enabled" type="b">
+      <default>true</default>
+      <summary>Show and run local English to Czech translation</summary>
+    </key>
+    <key name="audio-source" type="s">
+      <default>'default'</default>
+      <summary>PulseAudio or PipeWire Pulse source name</summary>
+    </key>
+  </schema>
+</schemalist>

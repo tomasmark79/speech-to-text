@@ -1,0 +1,19 @@
+{
+  "uuid": "speech-to-text@digitalspace.name",
+  "name": "Speech to Text",
+  "description": "Live local captions with selectable transcribe.cpp models, application audio and local Czech translation.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50"
+  ],
+  "version": 1,
+  "url": "https://github.com/tomasmark79/speech-to-text",
+  "settings-schema": "org.gnome.shell.extensions.speech-to-text",
+  "donations": {
+    "paypal": "TomasMark"
+  }
+}
