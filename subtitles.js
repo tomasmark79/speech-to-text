@@ -7,7 +7,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
     SUBTITLE_APP, SUBTITLE_PATH, SUBTITLE_INTERFACE,
-    subtitleBoxWidth, subtitlePositionForDrag,
+    subtitleBoxWidth, subtitlePositionForDrag, subtitleStyle,
 } from './app/subtitle-protocol.js';
 
 export class DesktopSubtitles {
@@ -31,8 +31,11 @@ export class DesktopSubtitles {
             this._place();
         });
         this._session = Main.sessionMode.connect('updated', () => this._visibility());
-        this._appearanceSignals = ['subtitle-width', 'subtitle-font-size'].map(key =>
-            settings.connect(`changed::${key}`, () => this._place()));
+        this._appearanceSignals = [
+            'subtitle-width', 'subtitle-font-size',
+            'subtitle-text-color', 'subtitle-background-color',
+            'subtitle-background-opacity', 'subtitle-padding', 'subtitle-border-radius',
+        ].map(key => settings.connect(`changed::${key}`, () => this._place()));
         this._subscription = Gio.DBus.session.signal_subscribe(SUBTITLE_APP,
             SUBTITLE_INTERFACE, 'Changed', SUBTITLE_PATH, null, Gio.DBusSignalFlags.NONE,
             (_connection, _sender, _path, _iface, _signal, parameters) => {
@@ -64,8 +67,16 @@ export class DesktopSubtitles {
         const maxWidth = this._settings.get_int('subtitle-width');
         const limitWidth = Math.min(maxWidth, monitor.width * 0.95);
         const preferredFontSize = this._settings.get_int('subtitle-font-size');
-        const style = size => `font-size: ${size}px; font-weight: bold; color: white; ` +
-            'text-shadow: 0px 2px 3px black; text-align: center; padding: 8px;';
+        const appearance = {
+            textColor: this._settings.get_string('subtitle-text-color'),
+            backgroundColor: this._settings.get_string('subtitle-background-color'),
+            backgroundOpacity: this._settings.get_int('subtitle-background-opacity'),
+            padding: this._settings.get_int('subtitle-padding'),
+            borderRadius: this._settings.get_int('subtitle-border-radius'),
+        };
+        const style = (size, extraVertical = 0) => subtitleStyle({
+            ...appearance, fontSize: size, extraVertical,
+        });
 
         // Measure in logical stage pixels via Clutter's preferred size so
         // fractional monitor scaling never inflates the label box width.
@@ -95,8 +106,7 @@ export class DesktopSubtitles {
 
         // Center the actual lines inside the fixed box, including scaled text.
         const extraVertical = Math.max(0, Math.floor((height - renderedHeight) / 2));
-        this._label.set_style(`${style(fontSize)} padding-top: ${8 + extraVertical}px; ` +
-            `padding-bottom: ${8 + extraVertical}px;`);
+        this._label.set_style(style(fontSize, extraVertical));
         this._label.set_position(
             monitor.x + Math.max(0, monitor.width - boxWidth) * this._position[1],
             monitor.y + Math.max(0, monitor.height - height) * this._position[2]);

@@ -31,18 +31,23 @@ konce vět a mezery mezi slovy. Čas na přečtení je podle délky 1,8–5 seku
 není-li další text, poslední titulek zůstane. Při zapnutí nebo změně zdroje
 se začne aktuálním úsekem, nikoli přehráváním celé historie.
 Text přesuňte levým tlačítkem myši, i na jiný monitor. Poloha a volby se pamatují.
-Posuvníky **Šířka titulků** (300–1800 px) a **Velikost písma** (16–64 px)
-mění vzhled okamžitě a nastavení se ukládá. Text je vystředěný vodorovně
-i svisle. Příliš dlouhé řádky se zmenší, aby se vešly do zvolené šířky;
-oblast titulků nepřesáhne šířku monitoru.
+Posuvníky **Šířka titulků** (300–1800 px), **Velikost písma** (16–64 px),
+**Krytí pozadí** (0–100 %), **Okraj rámečku** (4–40 px), **Zakulacení rohů**
+(0–32 px) a volba **Barvy pozadí a textu** mění vzhled okamžitě a všechny
+hodnoty se ukládají do GSettings. Text je vystředěný vodorovně i svisle.
+Příliš dlouhé řádky se zmenší, aby se vešly do zvolené šířky; oblast titulků
+nepřesáhne šířku monitoru.
 Posuvník **Rychlost střídání** (0,5×–2×) poměrově upraví čas na přečtení.
 Výchozí **1×** zachovává původní tempo; například **1,25×** zkrátí zobrazení
 každého úseku o 20 %. Změna platí i pro právě zobrazený titulek, takže lze
 postupně dohnat skluz bez přeskakování čekajících úseků. Nastavení se pamatuje;
 po dohnání se můžete vrátit na 1×. Čekání na ustálení rozpoznávaných slov
 zůstává stejné.
-Ovládací okno můžete minimalizovat a titulky zůstanou nad aplikacemi i videem
-na celé obrazovce. Zavření okna nadále ukončí poslech a odstraní titulky.
+Při běžícím přepisu můžete ovládací okno zavřít (nebo minimalizovat): proces
+pokračuje dál na pozadí a titulky zůstávají nad aplikacemi i videem na celé
+obrazovce. Z ikony mikrofonu v horní liště lze okno kdykoli znovu otevřít nebo
+přepis na pozadí ukončit. Zavření okna po kliknutí na **Zastavit** ukončí celý
+proces.
 Vymazání textů vyčistí také titulky. Na zamčené obrazovce se nezobrazují.
 Prostor kolem titulků zůstává průchozí pro myš; oblast textu slouží k přesouvání.
 Rozšíření musí být zapnuté, samotné vývojové spuštění GTK aplikace nestačí.

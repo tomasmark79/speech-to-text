@@ -24,6 +24,29 @@
       <default>28</default>
       <summary>Preferred subtitle font size in logical pixels</summary>
     </key>
+    <key name="subtitle-text-color" type="s">
+      <default>'#ffffff'</default>
+      <summary>Desktop subtitle text color in #rrggbb hex format</summary>
+    </key>
+    <key name="subtitle-background-color" type="s">
+      <default>'#000000'</default>
+      <summary>Desktop subtitle background color in #rrggbb hex format</summary>
+    </key>
+    <key name="subtitle-background-opacity" type="i">
+      <range min="0" max="100"/>
+      <default>0</default>
+      <summary>Desktop subtitle background opacity percentage</summary>
+    </key>
+    <key name="subtitle-padding" type="i">
+      <range min="4" max="40"/>
+      <default>8</default>
+      <summary>Desktop subtitle inner frame padding in logical pixels</summary>
+    </key>
+    <key name="subtitle-border-radius" type="i">
+      <range min="0" max="32"/>
+      <default>10</default>
+      <summary>Desktop subtitle background corner radius in logical pixels</summary>
+    </key>
     <key name="subtitle-speed" type="i">
       <range min="50" max="200"/>
       <default>100</default>

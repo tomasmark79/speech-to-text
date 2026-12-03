@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Tomáš Mark
+import Gdk from 'gi://Gdk?version=4.0';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk?version=4.0';
@@ -21,9 +22,15 @@ const application = new Gtk.Application({application_id: 'name.digitalspace.Spee
 let client;
 let window;
 let translator;
+let held = false;
+let cleanupApp = null;
 
 application.connect('activate', () => {
     if (window) {
+        if (held) {
+            application.release();
+            held = false;
+        }
         window.present();
         return;
     }
@@ -243,6 +250,49 @@ application.connect('activate', () => {
         '1× = původní tempo. Vyšší hodnota zkrátí dobu čtení ve stejném poměru a pomůže dohnat skluz.',
         value => `${(value / 100).toFixed(2).replace('.', ',')}×`);
     subtitleSpeed.add_mark(100, Gtk.PositionType.BOTTOM, '1×');
+    const rgbaToHex = rgba => {
+        const channel = v => Math.max(0, Math.min(255, Math.round(v * 255)))
+            .toString(16).padStart(2, '0');
+        return `#${channel(rgba.red)}${channel(rgba.green)}${channel(rgba.blue)}`;
+    };
+    const makeColorButton = (key, title, tooltip) => {
+        const rgba = new Gdk.RGBA();
+        if (!rgba.parse(settings.get_string(key))) rgba.parse('#000000');
+        const button = new Gtk.ColorDialogButton({
+            dialog: new Gtk.ColorDialog({title, with_alpha: false}),
+            rgba,
+            tooltip_text: tooltip,
+        });
+        button.connect('notify::rgba', () => settings.set_string(key, rgbaToHex(button.rgba)));
+        return button;
+    };
+    const bgRow = new Gtk.Box({spacing: 12});
+    const bgScale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5);
+    bgScale.hexpand = true;
+    bgScale.draw_value = false;
+    bgScale.set_value(settings.get_int('subtitle-background-opacity'));
+    bgScale.tooltip_text = '0 % = bez pozadí; vyšší hodnota zvýší kontrast titulků na světlém pozadí.';
+    const bgValue = new Gtk.Label({
+        label: `${settings.get_int('subtitle-background-opacity')} %`,
+        width_chars: 5, xalign: 1,
+    });
+    bgScale.connect('value-changed', () => {
+        const selected = Math.round(bgScale.get_value());
+        bgValue.label = `${selected} %`;
+        settings.set_int('subtitle-background-opacity', selected);
+    });
+    bgRow.append(new Gtk.Label({label: 'Krytí pozadí', xalign: 0, width_chars: 16, mnemonic_widget: bgScale}));
+    bgRow.append(bgScale);
+    bgRow.append(bgValue);
+    bgRow.append(new Gtk.Label({label: 'Pozadí'}));
+    bgRow.append(makeColorButton('subtitle-background-color', 'Barva pozadí titulků', 'Barva pozadí pod titulky'));
+    bgRow.append(new Gtk.Label({label: 'Text'}));
+    bgRow.append(makeColorButton('subtitle-text-color', 'Barva písma titulků', 'Barva textu titulků'));
+    subtitleAppearance.append(bgRow);
+    addSubtitleSlider('Okraj rámečku', 'subtitle-padding', 4, 40, 2,
+        'Velikost vnitřního okraje rámečku kolem textu titulků.');
+    addSubtitleSlider('Zakulacení rohů', 'subtitle-border-radius', 0, 32, 2,
+        'Zakulacení rohů rámečku pozadí pod titulky.');
     box.append(subtitleAppearance);
     const subtitleHint = new Gtk.Label({xalign: 0, wrap: true});
     box.append(subtitleHint);
@@ -277,7 +327,7 @@ application.connect('activate', () => {
         subtitleHint.visible = enabled;
         subtitleHint.label = translated && !translateToggle.active ?
             'Pro české titulky zapněte také Překládat do češtiny.' :
-            'Titulky přesuňte tažením myší. Okno můžete minimalizovat; rozšíření GNOME musí být zapnuté.';
+            'Titulky přesuňte tažením myší. Při běžícím přepisu můžete okno zavřít – poběží dál v horní liště.';
         const source = enabled ? (translated ?
             (translateToggle.active ? translatedCaptions.text : '') : captions.text) : '';
         const now = GLib.get_monotonic_time() / 1000;
@@ -392,7 +442,8 @@ application.connect('activate', () => {
         translator?.reset();
         publishSubtitle();
     });
-    window.connect('close-request', () => {
+    const cleanup = () => {
+        if (disposed) return;
         disposed = true;
         GLib.source_remove(subtitleTimer);
         modelCancel?.cancel();
@@ -401,15 +452,32 @@ application.connect('activate', () => {
         chooser?.destroy();
         client.close();
         translator?.close();
-        application.get_dbus_connection().emit_signal(null, SUBTITLE_PATH,
+        application.get_dbus_connection()?.emit_signal(null, SUBTITLE_PATH,
             SUBTITLE_INTERFACE, 'Changed', new GLib.Variant('(bs)', [false, '']));
+        if (held) {
+            application.release();
+            held = false;
+        }
         window = null;
+        cleanupApp = null;
+    };
+    cleanupApp = cleanup;
+    window.connect('close-request', () => {
+        if (client?.active) {
+            if (!held) {
+                application.hold();
+                held = true;
+            }
+            window.hide();
+            return true;
+        }
+        cleanup();
         return false;
     });
     window.present();
     updateModels();
 });
-application.connect('shutdown', () => { client?.close(); translator?.close(); });
+application.connect('shutdown', () => { cleanupApp?.(); client?.close(); translator?.close(); });
 // GLibUnix was split out in GLib 2.80; retain the GNOME 45 fallback.
 let addSignal;
 try {
@@ -418,6 +486,7 @@ try {
     addSignal = GLib.unix_signal_add;
 }
 const signal = addSignal(GLib.PRIORITY_DEFAULT, 15, () => {
+    cleanupApp?.();
     client?.close();
     application.quit();
     return GLib.SOURCE_CONTINUE;

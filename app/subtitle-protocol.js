@@ -114,6 +114,40 @@ export class SubtitlePlayer {
     }
 }
 
+export function parseHexColor(color, fallback = '#000000') {
+    const match = /^#([0-9a-f]{6})$/i.exec((color || '').trim());
+    const hex = match ? match[1] : fallback.replace('#', '');
+    return {
+        hex: `#${hex.toLowerCase()}`,
+        r: parseInt(hex.slice(0, 2), 16),
+        g: parseInt(hex.slice(2, 4), 16),
+        b: parseInt(hex.slice(4, 6), 16),
+    };
+}
+
+export function subtitleStyle({
+    fontSize,
+    textColor = '#ffffff',
+    backgroundColor = '#000000',
+    backgroundOpacity = 0,
+    padding = 8,
+    borderRadius = 10,
+    extraVertical = 0,
+}) {
+    const text = parseHexColor(textColor, '#ffffff');
+    const bg = parseHexColor(backgroundColor, '#000000');
+    const opacity = Math.max(0, Math.min(100, Math.round(backgroundOpacity)));
+    const pad = Math.max(4, Math.min(40, Math.round(padding)));
+    const radius = Math.max(0, Math.min(32, Math.round(borderRadius)));
+    const vPad = pad + Math.max(0, Math.round(extraVertical));
+    const background = opacity > 0
+        ? `background-color: rgba(${bg.r}, ${bg.g}, ${bg.b}, ${(opacity / 100).toFixed(2)}); border-radius: ${radius}px;`
+        : 'background-color: transparent; border-radius: 0px;';
+    return `font-size: ${fontSize}px; font-weight: bold; color: ${text.hex}; ` +
+        `text-shadow: 0px 2px 3px black; text-align: center; ${background} ` +
+        `padding: ${vPad}px ${pad}px;`;
+}
+
 export function subtitleBoxWidth(renderedWidth, maxWidth, monitorWidth) {
     const limit = Math.min(maxWidth, monitorWidth * 0.95);
     return Math.min(limit, Math.max(1, Math.ceil(renderedWidth) + 4));

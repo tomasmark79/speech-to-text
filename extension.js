@@ -19,6 +19,14 @@ export default class SpeechToTextExtension extends Extension {
         const open = new PopupMenu.PopupMenuItem('Otevřít přepis audia');
         open.connect('activate', () => this._openWindow());
         this._button.menu.addMenuItem(open);
+        this._stopItem = new PopupMenu.PopupMenuItem('Ukončit přepis na pozadí');
+        this._stopItem.visible = false;
+        this._stopItem.connect('activate', () => {
+            this._process?.send_signal(15);
+            this._process = null;
+            this._stopItem.visible = false;
+        });
+        this._button.menu.addMenuItem(this._stopItem);
         Main.panel.addToStatusArea(this.uuid, this._button);
     }
 
@@ -27,16 +35,20 @@ export default class SpeechToTextExtension extends Extension {
             // Gtk.Application presents the existing window on repeated activation.
             const process = Gio.Subprocess.new(
                 ['gjs', '-m', `${this.path}/app/main.js`], Gio.SubprocessFlags.NONE);
-            if (!this._process)
+            if (!this._process) {
                 this._process = process;
+                this._stopItem.visible = true;
+            }
             process.wait_async(null, (source, result) => {
                 try {
                     source.wait_finish(result);
                 } catch (error) {
                     console.error(error);
                 }
-                if (this._process === source)
+                if (this._process === source) {
                     this._process = null;
+                    if (this._stopItem) this._stopItem.visible = false;
+                }
             });
         } catch (error) {
             Main.notifyError(this.metadata.name, error.message);
@@ -49,6 +61,7 @@ export default class SpeechToTextExtension extends Extension {
         // SIGTERM lets the companion close its socket and audio subprocess.
         this._process?.send_signal(15);
         this._process = null;
+        this._stopItem = null;
         this._button?.destroy();
         this._button = null;
     }

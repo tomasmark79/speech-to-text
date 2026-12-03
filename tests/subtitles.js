@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {
-    nextSubtitle, SubtitlePlayer, subtitleBoxWidth, subtitlePositionForDrag,
+    nextSubtitle, SubtitlePlayer, parseHexColor, subtitleStyle,
+    subtitleBoxWidth, subtitlePositionForDrag,
 } from '../app/subtitle-protocol.js';
 const assert = (value, message) => { if (!value) throw new Error(message); };
 const player = new SubtitlePlayer();
@@ -118,4 +119,20 @@ const leftMonitor = subtitlePositionForDrag({
     boxWidth: shortBox, boxHeight: 80, maxWidth: 1213, monitors,
 });
 assert(leftMonitor[0] === 0 && leftMonitor[1] === 0, 'Allow dragging all the way to the left edge of the left monitor');
-print('PASS: two-line pages, proportional speed, live speed changes, corrections, Unicode and monitor edges');
+
+const parsed = parseHexColor('#1a2B3c');
+assert(parsed.hex === '#1a2b3c' && parsed.r === 26 && parsed.g === 43 && parsed.b === 60, 'Parse valid hex color');
+assert(parseHexColor('invalid', '#ffffff').hex === '#ffffff', 'Fallback on invalid hex color');
+const transparentStyle = subtitleStyle({fontSize: 28, backgroundOpacity: 0, padding: 12});
+assert(transparentStyle.includes('background-color: transparent') && transparentStyle.includes('padding: 12px 12px'),
+    'Zero opacity keeps transparent background');
+const framedStyle = subtitleStyle({
+    fontSize: 32, textColor: '#ffee00', backgroundColor: '#102030',
+    backgroundOpacity: 75, padding: 16, borderRadius: 14, extraVertical: 10,
+});
+assert(framedStyle.includes('color: #ffee00') &&
+    framedStyle.includes('background-color: rgba(16, 32, 48, 0.75)') &&
+    framedStyle.includes('border-radius: 14px') &&
+    framedStyle.includes('padding: 26px 16px'),
+    'Render configured background color, opacity, radius and padding');
+print('PASS: two-line pages, proportional speed, live speed changes, corrections, Unicode, monitor edges and styling');
