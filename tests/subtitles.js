@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {nextSubtitle, SubtitlePlayer} from '../app/subtitle-protocol.js';
+import {
+    nextSubtitle, SubtitlePlayer, subtitleBoxWidth, subtitlePositionForDrag,
+} from '../app/subtitle-protocol.js';
 const assert = (value, message) => { if (!value) throw new Error(message); };
 const player = new SubtitlePlayer();
 player.update('  Ahoj\n světe.  Další věta.', 0);
@@ -91,4 +93,29 @@ const longDeadline = 300 + player.hold / 1.25;
 const firstPage = player.text;
 assert(player.tick(longDeadline - 1, 1.25) === firstPage, 'Scale long cues proportionally too');
 assert(player.tick(longDeadline, 1.25) !== firstPage, 'Advance long cue at scaled deadline');
-print('PASS: two-line pages, proportional speed, live speed changes, corrections and Unicode');
+
+const monitors = [
+    {x: 0, y: 262, width: 1536, height: 960},
+    {x: 1536, y: 0, width: 2560, height: 1440},
+];
+const shortBox = subtitleBoxWidth(380, 1213, monitors[1].width);
+assert(shortBox === 400, 'Shrink subtitle box to actual text width plus padding');
+assert(subtitleBoxWidth(2000, 1213, monitors[1].width) === 1213, 'Cap subtitle box at configured max width');
+assert(subtitleBoxWidth(2000, 1800, monitors[0].width) === monitors[0].width * 0.95, 'Cap subtitle box at 95% of smaller monitor');
+
+const leftEdge = subtitlePositionForDrag({
+    x: monitors[1].x + 200, y: 300, dragX: 200, dragY: 30,
+    boxWidth: shortBox, boxHeight: 80, maxWidth: 1213, monitors,
+});
+assert(leftEdge[0] === 1 && leftEdge[1] === 0, 'Allow dragging short text all the way to the left edge of the second monitor');
+const rightEdge = subtitlePositionForDrag({
+    x: monitors[1].x + monitors[1].width - 200, y: 300, dragX: 200, dragY: 30,
+    boxWidth: shortBox, boxHeight: 80, maxWidth: 1213, monitors,
+});
+assert(rightEdge[0] === 1 && rightEdge[1] === 1, 'Allow dragging short text all the way to the right edge of the second monitor');
+const leftMonitor = subtitlePositionForDrag({
+    x: 200, y: 500, dragX: 200, dragY: 30,
+    boxWidth: shortBox, boxHeight: 80, maxWidth: 1213, monitors,
+});
+assert(leftMonitor[0] === 0 && leftMonitor[1] === 0, 'Allow dragging all the way to the left edge of the left monitor');
+print('PASS: two-line pages, proportional speed, live speed changes, corrections, Unicode and monitor edges');

@@ -113,3 +113,24 @@ export class SubtitlePlayer {
         return this.text;
     }
 }
+
+export function subtitleBoxWidth(renderedWidth, maxWidth, monitorWidth) {
+    const limit = Math.min(maxWidth, monitorWidth * 0.95);
+    return Math.min(limit, Math.max(1, Math.ceil(renderedWidth) + 20));
+}
+
+export function subtitlePositionForDrag({x, y, dragX, dragY, boxWidth, boxHeight, maxWidth, monitors}) {
+    const index = monitors.findIndex(m => x >= m.x && x < m.x + m.width &&
+        y >= m.y && y < m.y + m.height);
+    if (index < 0) return null;
+    const m = monitors[index];
+    const targetWidth = Math.min(boxWidth, Math.min(maxWidth, m.width * 0.95));
+    const clamp = value => Math.max(0, Math.min(1, value));
+    const offsetX = Math.max(0, Math.min(targetWidth, dragX));
+    const offsetY = Math.max(0, Math.min(boxHeight, dragY));
+    return [
+        index,
+        clamp((x - offsetX - m.x) / Math.max(1, m.width - targetWidth)),
+        clamp((y - offsetY - m.y) / Math.max(1, m.height - boxHeight)),
+    ];
+}

@@ -5,7 +5,10 @@ import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import {SUBTITLE_APP, SUBTITLE_PATH, SUBTITLE_INTERFACE} from './app/subtitle-protocol.js';
+import {
+    SUBTITLE_APP, SUBTITLE_PATH, SUBTITLE_INTERFACE,
+    subtitleBoxWidth, subtitlePositionForDrag,
+} from './app/subtitle-protocol.js';
 
 export class DesktopSubtitles {
     constructor(settings) {
@@ -58,7 +61,8 @@ export class DesktopSubtitles {
         const monitors = Main.layoutManager.monitors;
         const monitor = monitors[this._position[0]] ?? Main.layoutManager.primaryMonitor;
         if (!monitor) return;
-        this._label.width = Math.min(this._settings.get_int('subtitle-width'), monitor.width * 0.95);
+        const maxWidth = this._settings.get_int('subtitle-width');
+        const limitWidth = Math.min(maxWidth, monitor.width * 0.95);
         const preferredFontSize = this._settings.get_int('subtitle-font-size');
         const style = size => `font-size: ${size}px; font-weight: bold; color: white; ` +
             'text-shadow: 0px 2px 3px black; text-align: center; padding: 8px;';
@@ -73,17 +77,21 @@ export class DesktopSubtitles {
         const [, textHeight] = layout.get_pixel_size();
         const height = textHeight + 16;
         this._label.height = height;
-        const available = Math.max(1, this._label.width - 16);
+        const available = Math.max(1, limitWidth - 20);
         const fontSize = width > available ? preferredFontSize * available / width : preferredFontSize;
         this._label.set_style(style(fontSize));
         this._label.ensure_style();
-        const [, renderedHeight] = this._label.clutter_text.get_layout().get_pixel_size();
+        const renderedLayout = this._label.clutter_text.get_layout().copy();
+        renderedLayout.set_width(-1);
+        const [renderedWidth, renderedHeight] = renderedLayout.get_pixel_size();
+        const boxWidth = subtitleBoxWidth(renderedWidth, maxWidth, monitor.width);
+        this._label.width = boxWidth;
         // Center the actual lines inside the fixed box, including scaled text.
         const verticalPadding = Math.max(0, (height - renderedHeight) / 2);
         this._label.set_style(`${style(fontSize)} padding-top: ${verticalPadding}px; ` +
             `padding-bottom: ${verticalPadding}px;`);
         this._label.set_position(
-            monitor.x + Math.max(0, monitor.width - this._label.width) * this._position[1],
+            monitor.x + Math.max(0, monitor.width - boxWidth) * this._position[1],
             monitor.y + Math.max(0, monitor.height - height) * this._position[2]);
     }
 
@@ -99,15 +107,17 @@ export class DesktopSubtitles {
         if (!this._drag) return Clutter.EVENT_PROPAGATE;
         if (type === Clutter.EventType.MOTION) {
             const [x, y] = event.get_coords();
-            const monitors = Main.layoutManager.monitors;
-            const index = monitors.findIndex(m => x >= m.x && x < m.x + m.width &&
-                y >= m.y && y < m.y + m.height);
-            if (index >= 0) {
-                const m = monitors[index];
-                const clamp = value => Math.max(0, Math.min(1, value));
-                this._position = [index,
-                    clamp((x - this._drag[0] - m.x) / Math.max(1, m.width - this._label.width)),
-                    clamp((y - this._drag[1] - m.y) / Math.max(1, m.height - this._label.height))];
+            const next = subtitlePositionForDrag({
+                x, y,
+                dragX: this._drag[0],
+                dragY: this._drag[1],
+                boxWidth: this._label.width,
+                boxHeight: this._label.height,
+                maxWidth: this._settings.get_int('subtitle-width'),
+                monitors: Main.layoutManager.monitors,
+            });
+            if (next) {
+                this._position = next;
                 this._place();
             }
             return Clutter.EVENT_STOP;
