@@ -98,8 +98,8 @@ const monitors = [
     {x: 0, y: 262, width: 1536, height: 960},
     {x: 1536, y: 0, width: 2560, height: 1440},
 ];
-const shortBox = subtitleBoxWidth(380, 1213, monitors[1].width);
-assert(shortBox === 400, 'Shrink subtitle box to actual text width plus padding');
+const shortBox = subtitleBoxWidth(396, 1213, monitors[1].width);
+assert(shortBox === 400, 'Shrink subtitle box to actual preferred width plus small margin');
 assert(subtitleBoxWidth(2000, 1213, monitors[1].width) === 1213, 'Cap subtitle box at configured max width');
 assert(subtitleBoxWidth(2000, 1800, monitors[0].width) === monitors[0].width * 0.95, 'Cap subtitle box at 95% of smaller monitor');
 

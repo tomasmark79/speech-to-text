@@ -116,7 +116,7 @@ export class SubtitlePlayer {
 
 export function subtitleBoxWidth(renderedWidth, maxWidth, monitorWidth) {
     const limit = Math.min(maxWidth, monitorWidth * 0.95);
-    return Math.min(limit, Math.max(1, Math.ceil(renderedWidth) + 20));
+    return Math.min(limit, Math.max(1, Math.ceil(renderedWidth) + 4));
 }
 
 export function subtitlePositionForDrag({x, y, dragX, dragY, boxWidth, boxHeight, maxWidth, monitors}) {

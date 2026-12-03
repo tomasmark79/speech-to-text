@@ -66,30 +66,37 @@ export class DesktopSubtitles {
         const preferredFontSize = this._settings.get_int('subtitle-font-size');
         const style = size => `font-size: ${size}px; font-weight: bold; color: white; ` +
             'text-shadow: 0px 2px 3px black; text-align: center; padding: 8px;';
+
+        // Measure in logical stage pixels via Clutter's preferred size so
+        // fractional monitor scaling never inflates the label box width.
+        this._label.set_width(-1);
+        this._label.set_height(-1);
         this._label.set_style(style(preferredFontSize));
         this._label.ensure_style();
-        const layout = this._label.clutter_text.get_layout().copy();
-        layout.set_width(-1);
-        const [width] = layout.get_pixel_size();
-        // Keep a fixed two-line box, even for a one-line cue. Fit wide glyphs
-        // to narrow monitors without introducing a third line or dropping words.
-        layout.set_text('Ag\nAg', -1);
-        const [, textHeight] = layout.get_pixel_size();
-        const height = textHeight + 16;
-        this._label.height = height;
-        const available = Math.max(1, limitWidth - 20);
-        const fontSize = width > available ? preferredFontSize * available / width : preferredFontSize;
+        const [, naturalWidth] = this._label.get_preferred_width(-1);
+
+        // Keep a fixed two-line box height, even for a one-line cue.
+        const savedText = this._label.text;
+        this._label.text = 'Ag\nAg';
+        const [, twoLineHeight] = this._label.get_preferred_height(-1);
+        this._label.text = savedText;
+
+        const fontSize = naturalWidth > limitWidth
+            ? Math.max(8, preferredFontSize * limitWidth / naturalWidth)
+            : preferredFontSize;
         this._label.set_style(style(fontSize));
         this._label.ensure_style();
-        const renderedLayout = this._label.clutter_text.get_layout().copy();
-        renderedLayout.set_width(-1);
-        const [renderedWidth, renderedHeight] = renderedLayout.get_pixel_size();
+        const [, renderedWidth] = this._label.get_preferred_width(-1);
+        const [, renderedHeight] = this._label.get_preferred_height(-1);
+
         const boxWidth = subtitleBoxWidth(renderedWidth, maxWidth, monitor.width);
-        this._label.width = boxWidth;
+        const height = Math.max(Math.ceil(twoLineHeight), Math.ceil(renderedHeight));
+        this._label.set_size(boxWidth, height);
+
         // Center the actual lines inside the fixed box, including scaled text.
-        const verticalPadding = Math.max(0, (height - renderedHeight) / 2);
-        this._label.set_style(`${style(fontSize)} padding-top: ${verticalPadding}px; ` +
-            `padding-bottom: ${verticalPadding}px;`);
+        const extraVertical = Math.max(0, Math.floor((height - renderedHeight) / 2));
+        this._label.set_style(`${style(fontSize)} padding-top: ${8 + extraVertical}px; ` +
+            `padding-bottom: ${8 + extraVertical}px;`);
         this._label.set_position(
             monitor.x + Math.max(0, monitor.width - boxWidth) * this._position[1],
             monitor.y + Math.max(0, monitor.height - height) * this._position[2]);
