@@ -14,7 +14,8 @@ WhisperLiveKit již není potřeba.
 Přepis mění jen opravený nebo nový konec textu a automaticky sleduje poslední
 titulky. Při posunu do historie drží místo; návrat dolů obnoví sledování.
 Pod anglickým přepisem je druhé textové pole s českým překladem z místního
-LibreTranslate (`http://127.0.0.1:5000/translate`). Volba **Překládat do češtiny**
+překladového API přes Ollamu (`http://127.0.0.1:5001/translate`, model
+`translategemma:4b`). Volba **Překládat do češtiny**
 je ve výchozím stavu zapnutá. Vypnutí skryje celé spodní pole a zruší překladové
 požadavky; přepis běží dál. Volba se pamatuje. Po opětovném zapnutí se přeloží
 aktuální přepis. Překlad běží odděleně, čeká na krátké ustálení slov, uchovává
@@ -47,9 +48,9 @@ Prostor kolem titulků zůstává průchozí pro myš; oblast textu slouží k p
 Rozšíření musí být zapnuté, samotné vývojové spuštění GTK aplikace nestačí.
 Po aktualizaci části Shellu je potřeba odhlášení a přihlášení.
 
-Místní API pro nixon spouští uživatelská služba `captions-translation.service`
-z `modules/services/captions-translation.nix`; využívá původní modely v
-`~/.local/share/handy-translate-preview`. Poslouchá jen na loopbacku.
+Místní překladové API pro nixon spouští uživatelská služba `translation-api.service`
+z `services/translation-api.nix` nad místní Ollamou (`services/ollama.nix`,
+výchozí model `translategemma:4b`). Poslouchá jen na loopbacku.
 
 **Vymazat texty** vyčistí anglické i české pole a zruší rozpracovaný překlad.
 Běžící poslech pokračuje od aktuálního místa; již vymazaná historie se nevrací.
@@ -113,21 +114,19 @@ Adresa a zdroj mikrofonu se ukládají do GSettings.
 
 ## NixOS na nixon
 
-Službu definuje `~/.config/nixon/modules/services/transcribe-captions.nix`.
-Balíček, server a jeho testy jsou v `~/.config/nixon/pkgs/transcribe-captions/`.
-Knihovna i model jsou připnuté revizí a kontrolním součtem.
+Službu definuje `~/.config/nixon/services/captions-transcription.nix`.
+Balíček, server a jeho testy jsou v `~/.config/nixon/packages/transcribe-captions/`.
+Knihovna i modely jsou připnuté revizí a kontrolním součtem.
 Výchozí jazyk je `en`, backend Vulkan a čtyři CPU vlákna.
-Původní Nemotron a jazyk `cs-CZ` jsou v NixOS modulu zakomentované pro návrat.
 Služba poslouchá jen na loopbacku a spouští se po bootu bez načteného modelu.
 `/health` vrací v klidu `model: null`; model se načte až při spuštění přepisu. Závislosti neobsahují PyTorch, NeMo ani WhisperLiveKit.
 
 ```bash
 cd ~/.config/nixon
-nix build path:.#transcribe-captions
-sudo nixos-rebuild switch --flake path:.#nixon
-systemctl status transcribe-captions
+nix build path:.#checks.x86_64-linux.transcribe-captions
+systemctl status captions-transcription
 curl http://127.0.0.1:8123/health
-journalctl -u transcribe-captions -b -n 40 --no-pager
+journalctl -u captions-transcription -b -n 40 --no-pager
 ```
 
 `/health` vrací backend a obsazenost. Po relaci log obsahuje délku audia

@@ -13,15 +13,54 @@ async function until(predicate) {
 assert(translationChunks('Hello. Welcome back!').length === 2, 'Sentence boundaries');
 assert(translationChunks('word '.repeat(45)).length === 3, 'Bound long speech');
 const requests = [];
+const models = [];
+const cancelled = [];
+const jobs = new Map();
+let nextJob = 1;
 let fail = false;
+let holdJob = false;
 const server = new Soup.Server();
 server.add_handler('/translate', (_server, message) => {
     const body = JSON.parse(new TextDecoder().decode(message.get_request_body().flatten().get_data()));
     assert(body.source === 'en' && body.target === 'cs', 'Translation direction');
     requests.push(body.q);
-    message.set_status(fail ? 503 : 200, null);
+    models.push(body.model);
+    if (fail) {
+        message.set_status(503, null);
+        message.set_response('application/json', Soup.MemoryUse.COPY, JSON.stringify({error: 'Unavailable'}));
+        return;
+    }
+    const id = `job-${nextJob++}`;
+    jobs.set(id, {q: body.q, polls: 0, hold: holdJob});
+    message.set_status(202, null);
     message.set_response('application/json', Soup.MemoryUse.COPY,
-        JSON.stringify({translatedText: `CS:${body.q}`}));
+        JSON.stringify({jobId: id, status: 'pending', model: body.model}));
+});
+server.add_handler('/translations', (_server, message, path) => {
+    const id = path.split('/').pop();
+    const job = jobs.get(id);
+    if (!job) {
+        message.set_status(404, null);
+        message.set_response('application/json', Soup.MemoryUse.COPY, JSON.stringify({error: 'Not found'}));
+        return;
+    }
+    if (message.get_method() === 'DELETE') {
+        cancelled.push(id);
+        jobs.delete(id);
+        message.set_status(200, null);
+        message.set_response('application/json', Soup.MemoryUse.COPY, JSON.stringify({status: 'cancelled'}));
+        return;
+    }
+    job.polls++;
+    if (job.hold || job.polls === 1) {
+        message.set_status(200, null);
+        message.set_response('application/json', Soup.MemoryUse.COPY,
+            JSON.stringify({status: 'pending', state: 'running', partialText: ''}));
+        return;
+    }
+    message.set_status(200, null);
+    message.set_response('application/json', Soup.MemoryUse.COPY,
+        JSON.stringify({status: 'done', translatedText: `CS:${job.q}`, model: 'translategemma:4b'}));
 });
 server.listen_local(0, Soup.ServerListenOptions.IPV4_ONLY);
 const url = `http://127.0.0.1:${server.get_uris()[0].get_port()}/translate`;
@@ -30,6 +69,7 @@ const translator = new LiveTranslation({url, onText: value => { text = value; },
 try {
     translator.update('Hello.'); translator.finish();
     await until(() => text === 'CS:Hello.');
+    assert(models[0] === 'translategemma:4b', 'Default Ollama model should be translategemma:4b');
     translator.update('Hello. Welcome back!');
     await until(() => text.includes('CS:Welcome back!'));
     assert(requests.filter(x => x === 'Hello.').length === 1, 'Do not retranslate unchanged history');
@@ -41,7 +81,12 @@ try {
     await until(() => status.includes('není dostupný'));
     fail = false;
     await until(() => text.includes('CS:New sentence.'));
+    holdJob = true;
+    translator.update('Hello. Pending job.');
+    await until(() => requests.includes('Pending job.') && translator.jobId !== null);
     translator.reset();
+    await until(() => cancelled.length === 1);
+    holdJob = false;
     translator.update('New session.'); translator.finish();
     await until(() => text === 'CS:New session.');
     translator.close();
@@ -49,5 +94,5 @@ try {
     translator.update('Disabled.');
     await pause(600);
     assert(requests.length === count, 'Disabled translation must not send requests');
-    print('PASS: translation cache, corrections, retry, reset and disabled state');
+    print('PASS: translation API async polling, model, cache, corrections, retry, cancel, reset and disabled state');
 } finally { translator.close(); server.disconnect(); }
