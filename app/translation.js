@@ -18,17 +18,40 @@ export function translationChunks(text) {
     return chunks;
 }
 
+export const DEFAULT_TRANSLATION_API_URL = 'http://127.0.0.1:5001';
+
+export function normalizeTranslationApiUrl(value) {
+    const input = (value || '').trim();
+    const message = 'Zadejte platnou HTTP nebo HTTPS adresu překladového API.';
+    if (!input || /\s/.test(input))
+        throw new Error(message);
+    let uri;
+    try {
+        uri = GLib.Uri.parse(input, GLib.UriFlags.ENCODED);
+    } catch (error) {
+        throw new Error(message, {cause: error});
+    }
+    if (!['http', 'https'].includes(uri.get_scheme()) || !uri.get_host() ||
+        uri.get_userinfo() !== null || uri.get_query() !== null || uri.get_fragment() !== null)
+        throw new Error(message);
+    return uri.to_string().replace(/\/translate\/?$/, '').replace(/\/+$/, '');
+}
+
 export class LiveTranslation {
     constructor({
         onText,
         onStatus,
-        url = 'http://127.0.0.1:5001/translate',
-        model = 'translategemma:4b',
+        url = DEFAULT_TRANSLATION_API_URL,
+        source = 'auto',
+        target = 'cs',
+        model = null,
     }) {
         this.onText = onText;
         this.onStatus = onStatus;
-        this.url = url;
-        this.baseUrl = url.replace(/\/translate\/?$/, '');
+        this.baseUrl = normalizeTranslationApiUrl(url);
+        this.url = `${this.baseUrl}/translate`;
+        this.source = source;
+        this.target = target;
         this.model = model;
         this.generation = 0;
         this.pollTimer = 0;
@@ -75,7 +98,7 @@ export class LiveTranslation {
         this.attempted = 0;
         this.retryAt = 0;
         this.onText('');
-        this.onStatus('Překlad EN → CS je připraven.');
+        this.onStatus('Překlad do češtiny je připraven.');
     }
 
     update(text) {
@@ -147,7 +170,7 @@ export class LiveTranslation {
         const index = this.chunks.findIndex(chunk => !this.cache.has(chunk));
         if (index < 0) {
             this._render();
-            if (this.chunks.length) this.onStatus(this.final ? 'Překlad dokončen.' : 'Překlad EN → CS');
+            if (this.chunks.length) this.onStatus(this.final ? 'Překlad dokončen.' : 'Překlad do češtiny');
             return;
         }
         // Let the changing tail settle, but keep translating during continuous speech.
@@ -159,7 +182,7 @@ export class LiveTranslation {
         this.attempted = now;
         this.onStatus('Překládám do češtiny…');
         const message = Soup.Message.new('POST', this.url);
-        const payload = {q: source, source: 'en', target: 'cs'};
+        const payload = {q: source, source: this.source, target: this.target};
         if (this.model) payload.model = this.model;
         message.set_request_body_from_bytes('application/json', new GLib.Bytes(
             new TextEncoder().encode(JSON.stringify(payload))));

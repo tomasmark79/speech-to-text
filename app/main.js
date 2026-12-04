@@ -7,7 +7,11 @@ import Gtk from 'gi://Gtk?version=4.0';
 import {TranscriptionClient} from './client.js';
 import {Transcript} from './transcript.js';
 import {listApplications} from './pipewire.js';
-import {LiveTranslation} from './translation.js';
+import {
+    DEFAULT_TRANSLATION_API_URL,
+    LiveTranslation,
+    normalizeTranslationApiUrl,
+} from './translation.js';
 import {loadModels, modelLanguages} from './models.js';
 import {VisibleTranscript} from './visible-transcript.js';
 import {SUBTITLE_PATH, SUBTITLE_INTERFACE, SubtitlePlayer} from './subtitle-protocol.js';
@@ -212,6 +216,16 @@ application.connect('activate', () => {
         active: settings.get_boolean('translation-enabled')});
     controls.append(translateToggle);
     box.append(controls);
+    const translationApiRow = new Gtk.Box({spacing: 12});
+    const translationApiUrl = new Gtk.Entry({
+        text: settings.get_string('translation-api-url') || DEFAULT_TRANSLATION_API_URL,
+        placeholder_text: DEFAULT_TRANSLATION_API_URL,
+        hexpand: true,
+        tooltip_text: 'Základní adresa serveru Translation API (např. http://127.0.0.1:5001)',
+    });
+    translationApiRow.append(new Gtk.Label({label: 'Translation API'}));
+    translationApiRow.append(translationApiUrl);
+    box.append(translationApiRow);
     const subtitleRow = new Gtk.Box({spacing: 12});
     const subtitleToggle = new Gtk.CheckButton({label: 'Plovoucí titulky na ploše',
         active: settings.get_boolean('subtitles-enabled')});
@@ -361,10 +375,21 @@ application.connect('activate', () => {
         translator?.close();
         translator = null;
         translationBox.visible = translateToggle.active;
+        translationApiRow.visible = translateToggle.active;
         settings.set_boolean('translation-enabled', translateToggle.active);
         if (translateToggle.active) {
             translatedCaptions.reset();
+            let apiUrl;
+            try {
+                apiUrl = normalizeTranslationApiUrl(translationApiUrl.text);
+                settings.set_string('translation-api-url', apiUrl);
+            } catch (error) {
+                translationStatus.label = error.message;
+                publishSubtitle();
+                return;
+            }
             translator = new LiveTranslation({
+                url: apiUrl,
                 onText: text => {
                     translatedCaptions.update(text);
                     publishSubtitle();
@@ -378,6 +403,17 @@ application.connect('activate', () => {
     };
     const visibleTranscript = new VisibleTranscript();
     translateToggle.connect('toggled', enableTranslation);
+    translationApiUrl.connect('activate', enableTranslation);
+    translationApiUrl.connect('changed', () => {
+        if (!translateToggle.active) return;
+        try {
+            const apiUrl = normalizeTranslationApiUrl(translationApiUrl.text);
+            if (apiUrl !== settings.get_string('translation-api-url'))
+                enableTranslation();
+        } catch (error) {
+            translationStatus.label = error.message;
+        }
+    });
     enableTranslation();
     let lastTranscriptionActive = null;
     const emitTranscriptionState = active => {

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
-import {LiveTranslation, translationChunks} from '../app/translation.js';
+import {
+    DEFAULT_TRANSLATION_API_URL,
+    LiveTranslation,
+    normalizeTranslationApiUrl,
+    translationChunks,
+} from '../app/translation.js';
 const assert = (value, message) => { if (!value) throw new Error(message); };
 const pause = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
     resolve(); return GLib.SOURCE_REMOVE;
@@ -12,6 +17,11 @@ async function until(predicate) {
 }
 assert(translationChunks('Hello. Welcome back!').length === 2, 'Sentence boundaries');
 assert(translationChunks('word '.repeat(45)).length === 3, 'Bound long speech');
+assert(normalizeTranslationApiUrl('http://127.0.0.1:5001/') === DEFAULT_TRANSLATION_API_URL, 'Strip trailing slash');
+assert(normalizeTranslationApiUrl('http://127.0.0.1:5001/translate') === DEFAULT_TRANSLATION_API_URL, 'Normalize legacy /translate path');
+let rejected = false;
+try { normalizeTranslationApiUrl('ftp://127.0.0.1:5001'); } catch { rejected = true; }
+assert(rejected, 'Reject non-HTTP translation API URLs');
 const requests = [];
 const models = [];
 const cancelled = [];
@@ -22,7 +32,7 @@ let holdJob = false;
 const server = new Soup.Server();
 server.add_handler('/translate', (_server, message) => {
     const body = JSON.parse(new TextDecoder().decode(message.get_request_body().flatten().get_data()));
-    assert(body.source === 'en' && body.target === 'cs', 'Translation direction');
+    assert(body.source === 'auto' && body.target === 'cs', 'Translation direction');
     requests.push(body.q);
     models.push(body.model);
     if (fail) {
@@ -63,13 +73,13 @@ server.add_handler('/translations', (_server, message, path) => {
         JSON.stringify({status: 'done', translatedText: `CS:${job.q}`, model: 'translategemma:4b'}));
 });
 server.listen_local(0, Soup.ServerListenOptions.IPV4_ONLY);
-const url = `http://127.0.0.1:${server.get_uris()[0].get_port()}/translate`;
+const url = `http://127.0.0.1:${server.get_uris()[0].get_port()}`;
 let text = '', status = '';
 const translator = new LiveTranslation({url, onText: value => { text = value; }, onStatus: value => { status = value; }});
 try {
     translator.update('Hello.'); translator.finish();
     await until(() => text === 'CS:Hello.');
-    assert(models[0] === 'translategemma:4b', 'Default Ollama model should be translategemma:4b');
+    assert(models[0] === undefined, 'Use server default model when no explicit model override is set');
     translator.update('Hello. Welcome back!');
     await until(() => text.includes('CS:Welcome back!'));
     assert(requests.filter(x => x === 'Hello.').length === 1, 'Do not retranslate unchanged history');
