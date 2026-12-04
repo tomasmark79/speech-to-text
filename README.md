@@ -1,7 +1,8 @@
 # Speech to Text
 
-Rozšíření GNOME Shell s oknem pro živé místní titulky. Ikona mikrofonu v panelu
-otevře přepis mikrofonu, zvuku aplikace nebo audio souboru. Rozpoznávání zajišťuje **Parakeet Unified EN 0.6B Q8_0 přes transcribe.cpp a Vulkan**, na nixon na Radeonu 780M.
+Rozšíření GNOME Shell s oknem pro živé místní titulky. Ikona titulků v panelu
+otevře přepis mikrofonu, zvuku aplikace nebo audio souboru (běžící přepis
+indikuje zeleně zvýrazněná ikona se zelenou tečkou). Rozpoznávání zajišťuje **Parakeet Unified EN 0.6B Q8_0 přes transcribe.cpp a Vulkan**, na nixon na Radeonu 780M.
 WhisperLiveKit již není potřeba.
 
 ## Použití
@@ -45,7 +46,7 @@ po dohnání se můžete vrátit na 1×. Čekání na ustálení rozpoznávanýc
 zůstává stejné.
 Při běžícím přepisu můžete ovládací okno zavřít (nebo minimalizovat): proces
 pokračuje dál na pozadí a titulky zůstávají nad aplikacemi i videem na celé
-obrazovce. Z ikony mikrofonu v horní liště lze okno kdykoli znovu otevřít nebo
+obrazovce. Z ikony titulků v horní liště lze okno kdykoli znovu otevřít nebo
 přepis na pozadí ukončit. Zavření okna po kliknutí na **Zastavit** ukončí celý
 proces.
 Vymazání textů vyčistí také titulky. Na zamčené obrazovce se nezobrazují.

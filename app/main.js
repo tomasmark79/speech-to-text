@@ -379,6 +379,14 @@ application.connect('activate', () => {
     const visibleTranscript = new VisibleTranscript();
     translateToggle.connect('toggled', enableTranslation);
     enableTranslation();
+    let lastTranscriptionActive = null;
+    const emitTranscriptionState = active => {
+        const flag = Boolean(active);
+        if (flag === lastTranscriptionActive) return;
+        lastTranscriptionActive = flag;
+        application.get_dbus_connection()?.emit_signal(null, SUBTITLE_PATH,
+            SUBTITLE_INTERFACE, 'StateChanged', new GLib.Variant('(b)', [flag]));
+    };
     client = new TranscriptionClient({
         onText: text => {
             const visible = visibleTranscript.update(text);
@@ -388,6 +396,7 @@ application.connect('activate', () => {
         },
         onState: (text, active) => {
             status.label = text;
+            emitTranscriptionState(active);
             if (!active) translator?.finish();
             start.sensitive = !active;
             stop.sensitive = active && !client.stopping;
@@ -452,6 +461,7 @@ application.connect('activate', () => {
         chooser?.destroy();
         client.close();
         translator?.close();
+        emitTranscriptionState(false);
         application.get_dbus_connection()?.emit_signal(null, SUBTITLE_PATH,
             SUBTITLE_INTERFACE, 'Changed', new GLib.Variant('(bs)', [false, '']));
         if (held) {
